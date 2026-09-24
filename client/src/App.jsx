@@ -1,76 +1,60 @@
-import {
-  BrowserRouter,
-  Routes,
-  Route,
-  Navigate,
-} from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
+import AppLayout from "./components/AppLayout";
+import ProtectedRoute, { GuestRoute } from "./components/ProtectedRoute";
 import Login from "./pages/Login";
-import AdminDashboard from "./pages/AdminDashboard";
+import Register from "./pages/Register";
+import NotFound from "./pages/NotFound";
 import StudentDashboard from "./pages/StudentDashboard";
-import ProtectedRoute from "./components/ProtectedRoute";
-import Student from "./pages/Student";
+import Overview from "./pages/admin/Overview";
+import Exams from "./pages/admin/Exams";
+import Rooms from "./pages/admin/Rooms";
+import Students from "./pages/admin/Students";
+import { homeFor, useAuth } from "./context/AuthContext";
+
+function Home() {
+  const { user } = useAuth();
+  return <Navigate to={user ? homeFor(user) : "/login"} replace />;
+}
+
 function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/" element={<Home />} />
 
-        <Route
-          path="/login"
-          element={<Login />}
-        />
+        <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
+        <Route path="/register" element={<GuestRoute><Register /></GuestRoute>} />
 
         <Route
           path="/admin"
           element={
             <ProtectedRoute role="admin">
-              <AdminDashboard />
+              <AppLayout />
             </ProtectedRoute>
           }
-        />
+        >
+          <Route index element={<Overview />} />
+          <Route path="exams" element={<Exams />} />
+          <Route path="rooms" element={<Rooms />} />
+          <Route path="students" element={<Students />} />
+        </Route>
 
         <Route
           path="/student"
           element={
             <ProtectedRoute role="student">
-              <StudentDashboard />
+              <AppLayout />
             </ProtectedRoute>
           }
-        />
+        >
+          <Route index element={<StudentDashboard />} />
+        </Route>
 
-        <Route
-          path="/"
-          element={
-            <Navigate
-              to="/login"
-              replace
-            />
-          }
-        />
-
-        <Route
-          path="*"
-          element={
-            <Navigate
-              to="/login"
-              replace
-            />
-          }
-        />
-
-      </Routes>
-      <Routes>
-        <Route
-          path="/student/:id"
-          element={
-            <ProtectedRoute role="admin">
-              <Student />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>
   );
 }
 
-export default App; 
+export default App;

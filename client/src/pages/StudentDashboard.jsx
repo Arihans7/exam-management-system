@@ -1,481 +1,183 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import api from "../services/api";
+import { AlertCircle, CalendarX2, Clock, MapPin, Printer } from "lucide-react";
+import { EmptyState, PageHeader, PageLoader, SectionChips } from "../components/ui";
+import { useAuth } from "../context/AuthContext";
+import { useApi } from "../lib/useApi";
+import {
+  durationLabel,
+  examStatus,
+  formatDate,
+  formatTimeRange,
+  relativeDay,
+  toDate,
+} from "../lib/format";
 
-function StudentDashboard() {
-  const navigate = useNavigate();
-
-  const [student, setStudent] = useState(null);
-  const [exams, setExams] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const getAuthConfig = () => ({
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem("token")}`,
-    },
-  });
-
-  const loadTimetable = async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const response = await api.get(
-        "/students/me/timetable",
-        getAuthConfig()
-      );
-
-      setStudent(response.data.student);
-      setExams(response.data.exams || []);
-    } catch (error) {
-      setError(
-        error.response?.data?.message ||
-          "Unable to load your timetable."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      loadTimetable();
-    }, 0);
-
-    return () => clearTimeout(timeoutId);
-  }, []);
-
-  const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    navigate("/login");
-  };
-
-  const formatDate = (date) => {
-    return new Date(date).toLocaleDateString("en-IN", {
-      weekday: "short",
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-  };
-
-  const getInitial = () => {
-    return (student?.name || "S")
-      .charAt(0)
-      .toUpperCase();
-  };
-
-  const sortedExams = [...exams].sort(
-    (a, b) =>
-      new Date(a.examDate) -
-      new Date(b.examDate)
-  );
-
-  const nextExam = sortedExams[0];
+function SeatTicket({ exam, student }) {
+  const date = toDate(exam.examDate);
+  const seat = exam.seat;
 
   return (
-    <div className="student-shell">
-
-      {/* Sidebar */}
-
-      <aside className="student-sidebar">
-
-        <div className="student-brand">
-
-          <div className="student-brand-mark">
-            E
-          </div>
-
+    <article className="ticket printable" aria-label="Your next exam">
+      <div className="ticket-main">
+        <span className="ticket-when">{relativeDay(exam.examDate)}</span>
+        <h2>{exam.subject}</h2>
+        <dl className="ticket-facts">
           <div>
-            <strong>ExamFlow</strong>
-            <span>Student Portal</span>
+            <dt>Date</dt>
+            <dd>{date.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</dd>
           </div>
-
-        </div>
-
-        <nav className="student-nav">
-
-          <div className="student-nav-item active">
-            <span>▦</span>
-            Dashboard
-          </div>
-
-          <div className="student-nav-item">
-            <span>◷</span>
-            My Timetable
-          </div>
-
-        </nav>
-
-        <div className="student-sidebar-bottom">
-
-          <div className="student-profile">
-
-            <div className="student-avatar">
-              {getInitial()}
-            </div>
-
-            <div>
-              <strong>
-                {student?.name || "Student"}
-              </strong>
-
-              <span>Student</span>
-            </div>
-
-          </div>
-
-          <button
-            className="student-logout"
-            onClick={logout}
-          >
-            Sign out
-          </button>
-
-        </div>
-
-      </aside>
-
-      {/* Main */}
-
-      <div className="student-main">
-
-        {/* Header */}
-
-        <header className="student-topbar">
-
           <div>
-
-            <span className="student-page-label">
-              STUDENT PORTAL
-            </span>
-
-            <h1>
-              Welcome back
-              {student?.name
-                ? `, ${student.name.split(" ")[0]}`
-                : ""}
-              .
-            </h1>
-
-            <p>
-              Here is your examination schedule
-              for the current academic session.
-            </p>
-
+            <dt>Time</dt>
+            <dd className="tabular">
+              {formatTimeRange(exam.startTime, exam.endTime)}
+              <small>{durationLabel(exam.startTime, exam.endTime)}</small>
+            </dd>
           </div>
-
-          {student && (
-            <div className="student-top-profile">
-
-              <div className="student-top-avatar">
-                {getInitial()}
-              </div>
-
-              <div>
-                <strong>{student.name}</strong>
-
-                <span>
-                  {student.academicYear} · Section{" "}
-                  {student.section}
-                </span>
-              </div>
-
-            </div>
-          )}
-
-        </header>
-
-        <main className="student-content">
-
-          {/* Error */}
-
-          {error && (
-            <div className="student-alert">
-              <span>!</span>
-              {error}
-            </div>
-          )}
-
-          {/* Student Summary */}
-
-          {student && (
-            <section className="student-summary-grid">
-
-              <div className="student-info-card">
-
-                <div className="student-info-icon blue">
-                  A
-                </div>
-
-                <div>
-                  <span>Academic Year</span>
-                  <strong>
-                    {student.academicYear}
-                  </strong>
-                </div>
-
-              </div>
-
-              <div className="student-info-card">
-
-                <div className="student-info-icon green">
-                  #
-                </div>
-
-                <div>
-                  <span>Section</span>
-                  <strong>
-                    Section {student.section}
-                  </strong>
-                </div>
-
-              </div>
-
-              <div className="student-info-card">
-
-                <div className="student-info-icon purple">
-                  ▦
-                </div>
-
-                <div>
-                  <span>Scheduled Exams</span>
-                  <strong>
-                    {exams.length}
-                  </strong>
-                </div>
-
-              </div>
-
-            </section>
-          )}
-
-          {/* Next Examination */}
-
-          {!loading && nextExam && (
-            <section className="next-exam-card">
-
-              <div className="next-exam-content">
-
-                <span className="next-exam-label">
-                  NEXT EXAMINATION
-                </span>
-
-                <h2>{nextExam.subject}</h2>
-
-                <p>
-                  {formatDate(nextExam.examDate)}
-                </p>
-
-                <div className="next-exam-details">
-
-                  <div>
-                    <span>Time</span>
-                    <strong>
-                      {nextExam.startTime}
-                      {" – "}
-                      {nextExam.endTime}
-                    </strong>
-                  </div>
-
-                  <div>
-                    <span>Section</span>
-                    <strong>
-                      {nextExam.section}
-                    </strong>
-                  </div>
-
-                </div>
-
-              </div>
-
-              <div className="next-exam-date">
-
-                <span>
-                  {new Date(
-                    nextExam.examDate
-                  ).toLocaleDateString("en-IN", {
-                    month: "short",
-                  })}
-                </span>
-
-                <strong>
-                  {new Date(
-                    nextExam.examDate
-                  ).getDate()}
-                </strong>
-
-                <small>
-                  {new Date(
-                    nextExam.examDate
-                  ).getFullYear()}
-                </small>
-
-              </div>
-
-            </section>
-          )}
-
-          {/* Timetable */}
-
-          <section className="student-dashboard-card">
-
-            <div className="student-card-heading">
-
-              <div>
-
-                <span className="student-section-label">
-                  SCHEDULE
-                </span>
-
-                <h2>My examination timetable</h2>
-
-                <p>
-                  Your schedule is automatically
-                  filtered for your academic year
-                  and section.
-                </p>
-
-              </div>
-
-              <div className="student-exam-count">
-                {exams.length}{" "}
-                {exams.length === 1
-                  ? "exam"
-                  : "exams"}
-              </div>
-
-            </div>
-
-            {loading ? (
-
-              <div className="student-empty">
-
-                <div className="student-spinner" />
-
-                <p>
-                  Loading your timetable...
-                </p>
-
-              </div>
-
-            ) : exams.length === 0 ? (
-
-              <div className="student-empty">
-
-                <div className="student-empty-icon">
-                  ▦
-                </div>
-
-                <h3>
-                  No examinations scheduled
-                </h3>
-
-                <p>
-                  There are currently no exams
-                  assigned to your section.
-                </p>
-
-              </div>
-
-            ) : (
-
-              <div className="student-exam-list">
-
-                {sortedExams.map((exam, index) => (
-
-                  <div
-                    className="student-exam-row"
-                    key={exam._id}
-                  >
-
-                    <div className="student-date-box">
-
-                      <strong>
-                        {new Date(
-                          exam.examDate
-                        ).getDate()}
-                      </strong>
-
-                      <span>
-                        {new Date(
-                          exam.examDate
-                        ).toLocaleDateString(
-                          "en-IN",
-                          {
-                            month: "short",
-                          }
-                        )}
-                      </span>
-
-                    </div>
-
-                    <div className="student-exam-subject">
-
-                      <div className="student-subject-icon">
-                        {exam.subject
-                          .charAt(0)
-                          .toUpperCase()}
-                      </div>
-
-                      <div>
-
-                        <h3>
-                          {exam.subject}
-                        </h3>
-
-                        <p>
-                          {formatDate(
-                            exam.examDate
-                          )}
-                        </p>
-
-                      </div>
-
-                    </div>
-
-                    <div className="student-exam-meta">
-
-                      <span>TIME</span>
-
-                      <strong>
-                        {exam.startTime}
-                        {" – "}
-                        {exam.endTime}
-                      </strong>
-
-                    </div>
-
-                    <div className="student-exam-meta">
-
-                      <span>SECTION</span>
-
-                      <strong>
-                        Section {exam.section}
-                      </strong>
-
-                    </div>
-
-                    <div className="student-row-number">
-                      #{String(index + 1).padStart(2, "0")}
-                    </div>
-
-                  </div>
-
-                ))}
-
-              </div>
-
-            )}
-
-          </section>
-
-        </main>
-
+          <div>
+            <dt>Candidate</dt>
+            <dd>
+              {student.name}
+              <small>
+                {student.academicYear}, section {student.section}
+              </small>
+            </dd>
+          </div>
+        </dl>
       </div>
 
+      <div className="ticket-stub">
+        {seat ? (
+          <>
+            <span className="stub-label">Seat</span>
+            <strong className="stub-seat tabular">{seat.seatNumber}</strong>
+            <span className="stub-room">
+              Room {seat.roomNumber}
+              {seat.location && <small>{seat.location}</small>}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="stub-label">Seat</span>
+            <strong className="stub-seat stub-pending">TBA</strong>
+            <span className="stub-room">
+              Not allocated yet
+              <small>Check back before the exam</small>
+            </span>
+          </>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function StudentDashboard() {
+  const { user } = useAuth();
+  const { data, loading, error, reload } = useApi(["/students/me/timetable"]);
+
+  if (loading) return <PageLoader label="Loading your timetable" />;
+
+  const exams = data?.[0].exams || [];
+  const student = data?.[0].student || user;
+
+  const sorted = [...exams].sort(
+    (a, b) => toDate(a.examDate) - toDate(b.examDate) || a.startTime.localeCompare(b.startTime)
+  );
+  const upcoming = sorted.filter((exam) => examStatus(exam) !== "done");
+  const past = sorted.filter((exam) => examStatus(exam) === "done").reverse();
+  const next = upcoming[0];
+
+  return (
+    <div className="page">
+      <PageHeader
+        title={`Hi, ${student.name?.split(" ")[0] || "there"}`}
+        description={
+          upcoming.length
+            ? `You have ${upcoming.length} ${upcoming.length === 1 ? "exam" : "exams"} coming up.`
+            : "No exams coming up right now."
+        }
+        actions={
+          next ? (
+            <button className="btn btn-ghost" onClick={() => window.print()}>
+              <Printer size={18} /> Print admit card
+            </button>
+          ) : null
+        }
+      />
+
+      {error && (
+        <div className="alert alert-error">
+          <AlertCircle size={18} />
+          <span>{error}</span>
+          <button className="btn btn-ghost btn-sm" onClick={reload}>
+            Try again
+          </button>
+        </div>
+      )}
+
+      {next && <SeatTicket exam={next} student={student} />}
+
+      <section className="panel no-print">
+        <div className="panel-head">
+          <h2>Timetable</h2>
+          <span className="muted">
+            {student.academicYear}, section {student.section}
+          </span>
+        </div>
+
+        {upcoming.length === 0 ? (
+          <EmptyState icon={CalendarX2} title="No upcoming exams">
+            When a teacher schedules a paper for your year and section, it appears here with
+            your room and seat.
+          </EmptyState>
+        ) : (
+          <ol className="timeline">
+            {upcoming.map((exam) => {
+              const date = toDate(exam.examDate);
+              const today = examStatus(exam) === "today";
+              return (
+                <li key={exam._id} className={`timeline-item ${today ? "is-today" : ""}`}>
+                  <span className="timeline-date">
+                    <strong>{date.getDate()}</strong>
+                    <small>{date.toLocaleDateString("en-IN", { month: "short" })}</small>
+                  </span>
+                  <span className="timeline-body">
+                    <strong>{exam.subject}</strong>
+                    <span className="timeline-meta">
+                      <span>
+                        <Clock size={14} /> <span className="tabular">{formatTimeRange(exam.startTime, exam.endTime)}</span>
+                      </span>
+                      <span>
+                        <MapPin size={14} />
+                        {exam.seat ? `Room ${exam.seat.roomNumber}, seat ${exam.seat.seatNumber}` : "Room not allocated yet"}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="timeline-side">
+                    {exam.sections?.length > 1 && <SectionChips sections={exam.sections} />}
+                    <small className={today ? "text-accent" : "muted"}>{relativeDay(exam.examDate)}</small>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </section>
+
+      {past.length > 0 && (
+        <details className="panel past-exams no-print">
+          <summary>
+            <h2>Completed</h2>
+            <span className="muted">{past.length}</span>
+          </summary>
+          <ul className="past-list">
+            {past.map((exam) => (
+              <li key={exam._id}>
+                <span>{exam.subject}</span>
+                <span className="muted">{formatDate(exam.examDate)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }

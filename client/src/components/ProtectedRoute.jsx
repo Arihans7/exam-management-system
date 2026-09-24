@@ -1,21 +1,27 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
+import { homeFor, useAuth } from "../context/AuthContext";
+import { PageLoader } from "./ui";
 
 function ProtectedRoute({ children, role }) {
-  const token = localStorage.getItem("token");
-  const user = JSON.parse(localStorage.getItem("user") || "null");
+  const { user, checking } = useAuth();
+  const location = useLocation();
 
-  if (!token || !user) {
-    return <Navigate to="/login" replace />;
+  if (checking && !user) return <PageLoader label="Checking your session" />;
+
+  if (!user) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
   if (role && user.role !== role) {
-    if (user.role === "admin") {
-      return <Navigate to="/admin" replace />;
-    }
-
-    return <Navigate to="/student" replace />;
+    return <Navigate to={homeFor(user)} replace />;
   }
 
+  return children;
+}
+
+export function GuestRoute({ children }) {
+  const { user } = useAuth();
+  if (user) return <Navigate to={homeFor(user)} replace />;
   return children;
 }
 

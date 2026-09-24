@@ -1,37 +1,42 @@
 const mongoose = require("mongoose");
 
+const isStudent = function () {
+  return this.role === "student";
+};
+
 const studentSchema = new mongoose.Schema(
   {
     name: {
       type: String,
-      required: [true, "Student name is required"],
+      required: [true, "Name is required"],
       trim: true,
     },
 
     email: {
       type: String,
-      required: [true, "Student email is required"],
+      required: [true, "Email is required"],
       unique: true,
       lowercase: true,
       trim: true,
     },
 
+    // Only students belong to a year/section; admins don't.
     academicYear: {
       type: String,
-      required: [true, "Academic year is required"],
+      required: [isStudent, "Academic year is required"],
       trim: true,
     },
 
     section: {
       type: String,
-      required: [true, "Section is required"],
+      required: [isStudent, "Section is required"],
       trim: true,
+      uppercase: true,
     },
 
     password: {
       type: String,
       required: [true, "Password is required"],
-      minlength: 6,
     },
 
     role: {

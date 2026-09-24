@@ -2,90 +2,97 @@ const Student = require("../models/Student");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
-const generateToken = (student) => {
-  return jwt.sign(
-    {
-      id: student._id,
-      role: student.role,
-    },
-    process.env.JWT_SECRET,
-    {
-      expiresIn: "1d",
-    }
-  );
-};
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD_LENGTH = 6;
 
-// Register student/admin
+const generateToken = (user) =>
+  jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, {
+    expiresIn: process.env.JWT_EXPIRES_IN || "1d",
+  });
+
+const publicUser = (user) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  academicYear: user.academicYear,
+  section: user.section,
+  role: user.role,
+});
+
+const clean = (value) => (typeof value === "string" ? value.trim() : "");
+
+// Register a student or a teacher (teachers use the "admin" role).
 const register = async (req, res, next) => {
   try {
-    const {
-      name,
-      email,
-      password,
-      academicYear,
-      section,
-      role = "student",
-    } = req.body;
+    const name = clean(req.body.name);
+    const email = clean(req.body.email).toLowerCase();
+    const password = typeof req.body.password === "string" ? req.body.password : "";
+    const academicYear = clean(req.body.academicYear);
+    const section = clean(req.body.section).toUpperCase();
+    const role = req.body.role === "admin" ? "admin" : "student";
 
-    if (
-      !name ||
-      !email ||
-      !password ||
-      !academicYear ||
-      !section
-    ) {
+    if (!name || !email || !password) {
       return res.status(400).json({
         success: false,
-        message: "All required fields must be provided",
+        message: "Name, email and password are required",
       });
     }
 
-    const existingStudent = await Student.findOne({
-      email: email.toLowerCase(),
-    });
+    if (!EMAIL_PATTERN.test(email)) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter a valid email address",
+      });
+    }
 
-    if (existingStudent) {
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({
+        success: false,
+        message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters`,
+      });
+    }
+
+    if (role === "student" && (!academicYear || !section)) {
+      return res.status(400).json({
+        success: false,
+        message: "Academic year and section are required for students",
+      });
+    }
+
+    const existingUser = await Student.findOne({ email });
+    if (existingUser) {
       return res.status(409).json({
         success: false,
-        message: "Email already registered",
+        message: "An account with this email already exists. Sign in instead.",
       });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const student = await Student.create({
+    const user = await Student.create({
       name,
-      email: email.toLowerCase(),
+      email,
       password: hashedPassword,
-      academicYear,
-      section,
+      academicYear: role === "student" ? academicYear : undefined,
+      section: role === "student" ? section : undefined,
       role,
     });
 
-    const token = generateToken(student);
-
     res.status(201).json({
       success: true,
-      message: "Registration successful",
-      token,
-      user: {
-        id: student._id,
-        name: student.name,
-        email: student.email,
-        academicYear: student.academicYear,
-        section: student.section,
-        role: student.role,
-      },
+      message: "Account created",
+      token: generateToken(user),
+      user: publicUser(user),
     });
   } catch (error) {
     next(error);
   }
 };
 
-// Login
 const login = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const email = clean(req.body.email).toLowerCase();
+    const password = typeof req.body.password === "string" ? req.body.password : "";
 
     if (!email || !password) {
       return res.status(400).json({
@@ -94,50 +101,33 @@ const login = async (req, res, next) => {
       });
     }
 
-    const student = await Student.findOne({
-      email: email.toLowerCase(),
-    });
-
-    if (!student) {
-      return res.status(401).json({
-        success: false,
-        message: "Invalid email or password",
-      });
-    }
-
-    const passwordMatch = await bcrypt.compare(
-      password,
-      student.password
-    );
+    const user = await Student.findOne({ email });
+    const passwordMatch = user ? await bcrypt.compare(password, user.password) : false;
 
     if (!passwordMatch) {
       return res.status(401).json({
         success: false,
-        message: "Invalid email or password",
+        message: "Email or password is incorrect",
       });
     }
-
-    const token = generateToken(student);
 
     res.json({
       success: true,
       message: "Login successful",
-      token,
-      user: {
-        id: student._id,
-        name: student.name,
-        email: student.email,
-        academicYear: student.academicYear,
-        section: student.section,
-        role: student.role,
-      },
+      token: generateToken(user),
+      user: publicUser(user),
     });
   } catch (error) {
     next(error);
   }
 };
 
+const me = (req, res) => {
+  res.json({ success: true, user: publicUser(req.user) });
+};
+
 module.exports = {
   register,
   login,
+  me,
 };

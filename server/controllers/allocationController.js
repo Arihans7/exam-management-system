@@ -6,6 +6,9 @@ const SeatAssignment = require("../models/SeatAssignment");
 const overlaps = (aStart, aEnd, bStart, bEnd) =>
   aStart < bEnd && bStart < aEnd;
 
+const sameDay = (a, b) =>
+  new Date(a).toISOString().slice(0, 10) === new Date(b).toISOString().slice(0, 10);
+
 const allocateSeats = async (req, res, next) => {
   try {
     const exam = await Exam.findById(req.params.id);
@@ -16,7 +19,11 @@ const allocateSeats = async (req, res, next) => {
       return res.status(400).json({ success: false, message: "Select at least one room" });
     }
 
-    const rooms = await Room.find({ _id: { $in: roomIds }, active: true });
+    const foundRooms = await Room.find({ _id: { $in: roomIds }, active: true });
+    // Keep the order the admin picked rooms in, so seats fill rooms in that order.
+    const rooms = roomIds
+      .map((id) => foundRooms.find((room) => String(room._id) === String(id)))
+      .filter(Boolean);
     if (rooms.length !== roomIds.length) {
       return res.status(400).json({ success: false, message: "One or more rooms are invalid or inactive" });
     }
@@ -26,7 +33,7 @@ const allocateSeats = async (req, res, next) => {
     const clash = otherExams.find((other) =>
       other.rooms?.some((assignedRoom) =>
         roomIds.some((id) => String(id) === String(assignedRoom.roomId)) &&
-        String(other.examDate).slice(0, 10) === String(exam.examDate).slice(0, 10) &&
+        sameDay(other.examDate, exam.examDate) &&
         overlaps(exam.startTime, exam.endTime, other.startTime, other.endTime)
       )
     );
@@ -40,7 +47,7 @@ const allocateSeats = async (req, res, next) => {
 
     const students = await Student.find({
       academicYear: exam.academicYear,
-      section: { $in: exam.sections },
+      section: { $in: exam.sections.flatMap((s) => [s, s.toLowerCase()]) },
       role: "student",
     }).sort({ section: 1, name: 1 });
 
@@ -60,7 +67,7 @@ const allocateSeats = async (req, res, next) => {
     const existing = await SeatAssignment.find({ student: { $in: students.map((s) => s._id) } }).populate("exam");
     const conflictingStudentIds = new Set(
       existing
-        .filter((a) => a.exam && String(a.exam.examDate).slice(0, 10) === String(exam.examDate).slice(0, 10) && overlaps(exam.startTime, exam.endTime, a.exam.startTime, a.exam.endTime) && String(a.exam._id) !== String(exam._id))
+        .filter((a) => a.exam && sameDay(a.exam.examDate, exam.examDate) && overlaps(exam.startTime, exam.endTime, a.exam.startTime, a.exam.endTime) && String(a.exam._id) !== String(exam._id))
         .map((a) => String(a.student))
     );
 
@@ -76,7 +83,7 @@ const allocateSeats = async (req, res, next) => {
     // Interleave sections: A1, B1, A2, B2... instead of placing one section together.
     const bySection = {};
     exam.sections.forEach((section) => { bySection[section] = []; });
-    students.forEach((student) => bySection[student.section]?.push(student));
+    students.forEach((student) => bySection[String(student.section).toUpperCase()]?.push(student));
 
     const orderedStudents = [];
     let added = true;

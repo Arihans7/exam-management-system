@@ -1,4 +1,5 @@
 const Room = require("../models/Room");
+const SeatAssignment = require("../models/SeatAssignment");
 
 // Create room
 const createRoom = async (req, res, next) => {
@@ -104,6 +105,14 @@ const updateRoom = async (req, res, next) => {
 // Delete room
 const deleteRoom = async (req, res, next) => {
   try {
+    const inUse = await SeatAssignment.exists({ room: req.params.id });
+    if (inUse) {
+      return res.status(409).json({
+        success: false,
+        message: "This room has seats assigned for an exam. Mark it inactive instead, or re-allocate that exam first.",
+      });
+    }
+
     const room = await Room.findByIdAndDelete(req.params.id);
 
     if (!room) {
